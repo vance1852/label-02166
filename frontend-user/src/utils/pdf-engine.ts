@@ -167,6 +167,7 @@ export async function renderPageToCanvas(
   canvas.height = Math.floor(viewport.height * dpr);
   canvas.style.width = `${viewport.width}px`;
   canvas.style.height = `${viewport.height}px`;
+  ctx.scale(dpr, dpr);
   await page.render({ canvasContext: ctx, viewport }).promise;
   return { page, pageNumber: page.pageNumber, viewport };
 }

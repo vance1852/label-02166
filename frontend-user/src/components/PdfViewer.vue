@@ -143,8 +143,16 @@ function showToast(msg: string, type: 'success' | 'error' | 'info' = 'info') {
 }
 
 /* ---- 缩放 ---- */
-function zoomIn() { if (scale.value < 5) scale.value = Math.min(5, +(scale.value * 1.25).toFixed(2)) }
-function zoomOut() { if (scale.value > 0.25) scale.value = Math.max(0.25, +(scale.value * 0.75).toFixed(2)) }
+const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
+
+function zoomIn() {
+  const next = ZOOM_LEVELS.find(z => z > scale.value + 0.001)
+  if (next) scale.value = next
+}
+function zoomOut() {
+  const prev = [...ZOOM_LEVELS].reverse().find(z => z < scale.value - 0.001)
+  if (prev) scale.value = prev
+}
 function fitWidth() {
   if (!containerRef.value || !pdfDoc.value) return
   const containerWidth = containerRef.value.clientWidth - 64
@@ -197,6 +205,8 @@ function recyclePage(n: number) {
   const a = annotationLayerRefs.get(n)
   if (a) a.innerHTML = ''
   renderedPages.delete(key)
+  const idx = renderedPageOrder.indexOf(n)
+  if (idx !== -1) renderedPageOrder.splice(idx, 1)
 }
 
 function evictExcess(visible: number[]) {
@@ -268,6 +278,8 @@ function getVisiblePages(): number[] {
   return vis.sort((a, b) => a - b)
 }
 
+const PRELOAD_RANGE = 3
+
 function scheduleRender() {
   const visible = getVisiblePages()
   const c = containerRef.value
@@ -280,7 +292,18 @@ function scheduleRender() {
              Math.abs(wb.offsetTop + wb.offsetHeight / 2 - center)
     })
   }
-  renderQueue = visible.filter(p => !renderedPages.has(`${p}-${scale.value}`))
+  const visibleSet = new Set(visible)
+  const preloadPages: number[] = []
+  for (const v of visible) {
+    for (let offset = 1; offset <= PRELOAD_RANGE; offset++) {
+      const before = v - offset
+      const after = v + offset
+      if (before >= 1 && !visibleSet.has(before) && !preloadPages.includes(before)) preloadPages.push(before)
+      if (after <= totalPages.value && !visibleSet.has(after) && !preloadPages.includes(after)) preloadPages.push(after)
+    }
+  }
+  const allPages = [...visible, ...preloadPages]
+  renderQueue = allPages.filter(p => !renderedPages.has(`${p}-${scale.value}`))
   evictExcess(visible)
   if (renderQueue.length > 0) processQueue()
   updateCurrentPage()
@@ -363,7 +386,7 @@ function onDragOver(e: DragEvent) { e.preventDefault(); e.stopPropagation() }
 function onDrop(e: DragEvent) {
   e.preventDefault(); e.stopPropagation()
   const f = e.dataTransfer?.files?.[0]
-  if (!f || !f.name.endsWith('.pdf')) { showToast('请拖入 PDF 文件', 'error'); return }
+  if (!f || !f.name.toLowerCase().endsWith('.pdf')) { showToast('请拖入 PDF 文件', 'error'); return }
   fileName.value = f.name
   loadPdf(URL.createObjectURL(f))
 }
