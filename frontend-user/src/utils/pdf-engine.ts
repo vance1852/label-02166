@@ -10,77 +10,95 @@
 
 /** PDF.js Viewport（getViewport 返回值） */
 export interface PdfjsViewport {
-  width: number
-  height: number
-  scale: number
-  rotation: number
-  transform: number[]
-  clone(params?: { scale?: number; rotation?: number; dontFlip?: boolean }): PdfjsViewport
+  width: number;
+  height: number;
+  scale: number;
+  rotation: number;
+  transform: number[];
+  clone(params?: {
+    scale?: number;
+    rotation?: number;
+    dontFlip?: boolean;
+  }): PdfjsViewport;
 }
 
 /** PDF.js 单页对象 */
 export interface PdfjsPage {
-  pageNumber: number
-  getViewport(params: { scale: number; rotation?: number }): PdfjsViewport
-  getTextContent(): Promise<PdfjsTextContent>
-  getAnnotations(): Promise<PdfjsAnnotation[]>
-  render(params: { canvasContext: CanvasRenderingContext2D; viewport: PdfjsViewport }): { promise: Promise<void> }
+  pageNumber: number;
+  getViewport(params: { scale: number; rotation?: number }): PdfjsViewport;
+  getTextContent(): Promise<PdfjsTextContent>;
+  getAnnotations(): Promise<PdfjsAnnotation[]>;
+  render(params: {
+    canvasContext: CanvasRenderingContext2D;
+    viewport: PdfjsViewport;
+  }): { promise: Promise<void> };
 }
 
 /** PDF.js 文档对象 */
 export interface PdfjsDocument {
-  numPages: number
-  getPage(pageNumber: number): Promise<PdfjsPage>
-  destroy(): void
+  numPages: number;
+  getPage(pageNumber: number): Promise<PdfjsPage>;
+  destroy(): void;
 }
 
 /** PDF.js TextContent */
 export interface PdfjsTextContent {
-  items: Array<{ str: string; dir: string; transform: number[]; width: number; height: number }>
-  styles: Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }>
+  items: Array<{
+    str: string;
+    dir: string;
+    transform: number[];
+    width: number;
+    height: number;
+  }>;
+  styles: Record<
+    string,
+    { fontFamily: string; ascent: number; descent: number; vertical: boolean }
+  >;
 }
 
 /** PDF.js Annotation（简化） */
 export interface PdfjsAnnotation {
-  annotationType: number
-  id: string
-  rect: number[]
-  url?: string
-  dest?: string | unknown[]
+  annotationType: number;
+  id: string;
+  rect: number[];
+  url?: string;
+  dest?: string | unknown[];
 }
 
 /** PDF.js 链接服务接口 */
 interface PdfjsLinkService {
-  getDestinationHash: (dest: string) => string
-  getAnchorUrl: (hash: string) => string
-  addLinkAttributes: (link: HTMLAnchorElement, url: string) => void
-  externalLinkEnabled: boolean
-  externalLinkRel: string
-  externalLinkTarget: number
-  isInPresentationMode: boolean
+  getDestinationHash: (dest: string) => string;
+  getAnchorUrl: (hash: string) => string;
+  addLinkAttributes: (link: HTMLAnchorElement, url: string) => void;
+  externalLinkEnabled: boolean;
+  externalLinkRel: string;
+  externalLinkTarget: number;
+  isInPresentationMode: boolean;
 }
 
 declare global {
   interface Window {
     pdfjsLib?: {
-      GlobalWorkerOptions: { workerSrc: string }
-      getDocument(params: Record<string, unknown>): { promise: Promise<PdfjsDocument> }
+      GlobalWorkerOptions: { workerSrc: string };
+      getDocument(params: Record<string, unknown>): {
+        promise: Promise<PdfjsDocument>;
+      };
       renderTextLayer(params: {
-        textContent: PdfjsTextContent
-        container: HTMLDivElement
-        viewport: PdfjsViewport
-        enhanceTextSelection?: boolean
-      }): void
+        textContent: PdfjsTextContent;
+        container: HTMLDivElement;
+        viewport: PdfjsViewport;
+        enhanceTextSelection?: boolean;
+      }): void;
       AnnotationLayer: {
         render(params: {
-          annotations: PdfjsAnnotation[]
-          div: HTMLDivElement
-          page: PdfjsPage
-          viewport: PdfjsViewport
-          linkService: PdfjsLinkService
-        }): void
-      }
-    }
+          annotations: PdfjsAnnotation[];
+          div: HTMLDivElement;
+          page: PdfjsPage;
+          viewport: PdfjsViewport;
+          linkService: PdfjsLinkService;
+        }): void;
+      };
+    };
   }
 }
 
@@ -88,26 +106,26 @@ declare global {
 /*  初始化                                                              */
 /* ------------------------------------------------------------------ */
 
-let _resolve: () => void
+let _resolve: () => void;
 const pdfjsReady = new Promise<void>((resolve) => {
-  _resolve = resolve
-})
+  _resolve = resolve;
+});
 
 if (window.pdfjsLib) {
-  _resolve!()
+  _resolve!();
 } else {
-  window.addEventListener('pdfjs-ready', () => _resolve(), { once: true })
+  window.addEventListener("pdfjs-ready", () => _resolve(), { once: true });
 }
 
 function getPdfjs() {
-  const lib = window.pdfjsLib
-  if (!lib) throw new Error('PDF.js not loaded')
-  return lib
+  const lib = window.pdfjsLib;
+  if (!lib) throw new Error("PDF.js not loaded");
+  return lib;
 }
 
 async function ensureReady() {
-  await pdfjsReady
-  return getPdfjs()
+  await pdfjsReady;
+  return getPdfjs();
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,41 +133,42 @@ async function ensureReady() {
 /* ------------------------------------------------------------------ */
 
 export interface PageRenderResult {
-  page: PdfjsPage
-  pageNumber: number
-  viewport: PdfjsViewport
+  page: PdfjsPage;
+  pageNumber: number;
+  viewport: PdfjsViewport;
 }
 
 /** 预加载（等待 PDF.js 就绪） */
 export async function preloadPdfjs(): Promise<void> {
-  await ensureReady()
+  await ensureReady();
 }
 
 /** 加载 PDF 文档 */
 export async function loadPdfDocument(url: string): Promise<PdfjsDocument> {
-  const pdfjs = await ensureReady()
+  const pdfjs = await ensureReady();
   return pdfjs.getDocument({
     url,
-    cMapUrl: '/pdfjs/cmaps/',
+    cMapUrl: "/pdfjs/cmaps/",
     cMapPacked: true,
-    standardFontDataUrl: '/pdfjs/standard_fonts/',
-  }).promise
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+  }).promise;
 }
 
 /** 渲染单页到 Canvas */
 export async function renderPageToCanvas(
-  page: PdfjsPage, canvas: HTMLCanvasElement, scale: number,
+  page: PdfjsPage,
+  canvas: HTMLCanvasElement,
+  scale: number,
 ): Promise<PageRenderResult> {
-  const viewport = page.getViewport({ scale })
-  const ctx = canvas.getContext('2d')!
-  const dpr = window.devicePixelRatio || 1
-  canvas.width = Math.floor(viewport.width * dpr)
-  canvas.height = Math.floor(viewport.height * dpr)
-  canvas.style.width = `${viewport.width}px`
-  canvas.style.height = `${viewport.height}px`
-  ctx.scale(dpr, dpr)
-  await page.render({ canvasContext: ctx, viewport }).promise
-  return { page, pageNumber: page.pageNumber, viewport }
+  const viewport = page.getViewport({ scale });
+  const ctx = canvas.getContext("2d")!;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(viewport.width * dpr);
+  canvas.height = Math.floor(viewport.height * dpr);
+  canvas.style.width = `${viewport.width}px`;
+  canvas.style.height = `${viewport.height}px`;
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  return { page, pageNumber: page.pageNumber, viewport };
 }
 
 /**
@@ -157,19 +176,21 @@ export async function renderPageToCanvas(
  * 2.x API: pdfjsLib.renderTextLayer({ textContent, container, viewport, enhanceTextSelection })
  */
 export async function buildTextLayer(
-  page: PdfjsPage, container: HTMLDivElement, viewport: PdfjsViewport,
+  page: PdfjsPage,
+  container: HTMLDivElement,
+  viewport: PdfjsViewport,
 ): Promise<void> {
-  const pdfjs = getPdfjs()
-  const textContent = await page.getTextContent()
-  container.innerHTML = ''
-  container.style.width = `${viewport.width}px`
-  container.style.height = `${viewport.height}px`
+  const pdfjs = getPdfjs();
+  const textContent = await page.getTextContent();
+  container.innerHTML = "";
+  container.style.width = `${viewport.width}px`;
+  container.style.height = `${viewport.height}px`;
   pdfjs.renderTextLayer({
     textContent,
     container,
     viewport,
     enhanceTextSelection: true,
-  })
+  });
 }
 
 /**
@@ -177,14 +198,16 @@ export async function buildTextLayer(
  * 2.x API: AnnotationLayer.render({ annotations, div, page, viewport, linkService })
  */
 export async function buildAnnotationLayer(
-  page: PdfjsPage, container: HTMLDivElement, viewport: PdfjsViewport,
+  page: PdfjsPage,
+  container: HTMLDivElement,
+  viewport: PdfjsViewport,
 ): Promise<void> {
-  const pdfjs = getPdfjs()
-  const annotations = await page.getAnnotations()
-  if (!annotations.length) return
-  container.innerHTML = ''
-  container.style.width = `${viewport.width}px`
-  container.style.height = `${viewport.height}px`
+  const pdfjs = getPdfjs();
+  const annotations = await page.getAnnotations();
+  if (!annotations.length) return;
+  container.innerHTML = "";
+  container.style.width = `${viewport.width}px`;
+  container.style.height = `${viewport.height}px`;
   try {
     pdfjs.AnnotationLayer.render({
       annotations,
@@ -192,18 +215,22 @@ export async function buildAnnotationLayer(
       page,
       viewport: viewport.clone({ dontFlip: true }),
       linkService: {
-        getDestinationHash: () => '#',
-        getAnchorUrl: () => '#',
+        getDestinationHash: () => "#",
+        getAnchorUrl: () => "#",
         addLinkAttributes: (link: HTMLAnchorElement, url: string) => {
-          link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
         },
         externalLinkEnabled: true,
-        externalLinkRel: 'noopener noreferrer',
+        externalLinkRel: "noopener noreferrer",
         externalLinkTarget: 2,
         isInPresentationMode: false,
       },
-    })
-  } catch { /* 注释层失败不影响核心功能 */ }
+    });
+  } catch {
+    /* 注释层失败不影响核心功能 */
+  }
 }
 
 /**
@@ -213,21 +240,21 @@ export async function buildAnnotationLayer(
 export async function getPageBaseDimensions(
   doc: PdfjsDocument,
 ): Promise<Map<number, { baseWidth: number; baseHeight: number }>> {
-  const result = new Map<number, { baseWidth: number; baseHeight: number }>()
+  const result = new Map<number, { baseWidth: number; baseHeight: number }>();
   // 并发获取所有页面尺寸，每批 10 页避免过多并发
-  const batchSize = 10
+  const batchSize = 10;
   for (let start = 1; start <= doc.numPages; start += batchSize) {
-    const end = Math.min(start + batchSize - 1, doc.numPages)
-    const promises: Promise<void>[] = []
+    const end = Math.min(start + batchSize - 1, doc.numPages);
+    const promises: Promise<void>[] = [];
     for (let i = start; i <= end; i++) {
       promises.push(
         doc.getPage(i).then((page) => {
-          const vp = page.getViewport({ scale: 1 })
-          result.set(i, { baseWidth: vp.width, baseHeight: vp.height })
-        })
-      )
+          const vp = page.getViewport({ scale: 1 });
+          result.set(i, { baseWidth: vp.width, baseHeight: vp.height });
+        }),
+      );
     }
-    await Promise.all(promises)
+    await Promise.all(promises);
   }
-  return result
+  return result;
 }

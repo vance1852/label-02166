@@ -143,8 +143,8 @@ function showToast(msg: string, type: 'success' | 'error' | 'info' = 'info') {
 }
 
 /* ---- 缩放 ---- */
-function zoomIn() { if (scale.value < 5) scale.value = Math.min(5, +(scale.value + 0.25).toFixed(2)) }
-function zoomOut() { if (scale.value > 0.25) scale.value = Math.max(0.25, +(scale.value - 0.25).toFixed(2)) }
+function zoomIn() { if (scale.value < 5) scale.value = Math.min(5, +(scale.value * 1.25).toFixed(2)) }
+function zoomOut() { if (scale.value > 0.25) scale.value = Math.max(0.25, +(scale.value * 0.75).toFixed(2)) }
 function fitWidth() {
   if (!containerRef.value || !pdfDoc.value) return
   const containerWidth = containerRef.value.clientWidth - 64
@@ -197,8 +197,6 @@ function recyclePage(n: number) {
   const a = annotationLayerRefs.get(n)
   if (a) a.innerHTML = ''
   renderedPages.delete(key)
-  const idx = renderedPageOrder.indexOf(n)
-  if (idx !== -1) renderedPageOrder.splice(idx, 1)
 }
 
 function evictExcess(visible: number[]) {
@@ -261,11 +259,11 @@ async function processQueue() {
 function getVisiblePages(): number[] {
   const c = containerRef.value
   if (!c) return []
-  const st = c.scrollTop, sb = st + c.clientHeight, buf = c.clientHeight
+  const st = c.scrollTop, sb = st + c.clientHeight
   const vis: number[] = []
   for (const [n, w] of pageWrapperRefs) {
     const top = w.offsetTop, bot = top + w.offsetHeight
-    if (bot >= st - buf && top <= sb + buf) vis.push(n)
+    if (bot >= st && top <= sb) vis.push(n)
   }
   return vis.sort((a, b) => a - b)
 }
@@ -365,7 +363,7 @@ function onDragOver(e: DragEvent) { e.preventDefault(); e.stopPropagation() }
 function onDrop(e: DragEvent) {
   e.preventDefault(); e.stopPropagation()
   const f = e.dataTransfer?.files?.[0]
-  if (!f || f.type !== 'application/pdf') { showToast('请拖入 PDF 文件', 'error'); return }
+  if (!f || !f.name.endsWith('.pdf')) { showToast('请拖入 PDF 文件', 'error'); return }
   fileName.value = f.name
   loadPdf(URL.createObjectURL(f))
 }
