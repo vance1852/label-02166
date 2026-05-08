@@ -160,15 +160,16 @@ export async function renderPageToCanvas(
   canvas: HTMLCanvasElement,
   scale: number,
 ): Promise<PageRenderResult> {
-  const viewport = page.getViewport({ scale });
-  const ctx = canvas.getContext("2d")!;
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.floor(viewport.width * dpr);
-  canvas.height = Math.floor(viewport.height * dpr);
-  canvas.style.width = `${viewport.width}px`;
-  canvas.style.height = `${viewport.height}px`;
+  const viewport = page.getViewport({ scale: scale * dpr });
+  const ctx = canvas.getContext("2d")!;
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  canvas.style.width = `${viewport.width / dpr}px`;
+  canvas.style.height = `${viewport.height / dpr}px`;
   await page.render({ canvasContext: ctx, viewport }).promise;
-  return { page, pageNumber: page.pageNumber, viewport };
+  const cssViewport = page.getViewport({ scale });
+  return { page, pageNumber: page.pageNumber, viewport: cssViewport };
 }
 
 /**
