@@ -125,6 +125,7 @@ const pageWrapperRefs = new Map<number, HTMLElement>()
 const renderedPages = new Set<string>()
 const renderedPageOrder: number[] = []
 const MAX_RENDERED = 15
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 let renderVersion = 0
 let scrollRafId: number | null = null
@@ -143,8 +144,25 @@ function showToast(msg: string, type: 'success' | 'error' | 'info' = 'info') {
 }
 
 /* ---- 缩放 ---- */
-function zoomIn() { if (scale.value < 5) scale.value = Math.min(5, +(scale.value * 1.25).toFixed(2)) }
-function zoomOut() { if (scale.value > 0.25) scale.value = Math.max(0.25, +(scale.value * 0.75).toFixed(2)) }
+function snapToStep(val: number): number {
+  let best = ZOOM_STEPS[0]
+  let minDiff = Infinity
+  for (const s of ZOOM_STEPS) {
+    const d = Math.abs(s - val)
+    if (d < minDiff) { minDiff = d; best = s }
+  }
+  return best
+}
+function zoomIn() {
+  const snapped = snapToStep(scale.value)
+  const idx = ZOOM_STEPS.indexOf(snapped)
+  if (idx < ZOOM_STEPS.length - 1) scale.value = ZOOM_STEPS[idx + 1]
+}
+function zoomOut() {
+  const snapped = snapToStep(scale.value)
+  const idx = ZOOM_STEPS.indexOf(snapped)
+  if (idx > 0) scale.value = ZOOM_STEPS[idx - 1]
+}
 function fitWidth() {
   if (!containerRef.value || !pdfDoc.value) return
   const containerWidth = containerRef.value.clientWidth - 64
@@ -202,8 +220,10 @@ function recyclePage(n: number) {
 function evictExcess(visible: number[]) {
   const vs = new Set(visible)
   while (renderedPageOrder.length > MAX_RENDERED) {
-    const c = renderedPageOrder.find(p => !vs.has(p))
-    if (c === undefined) break
+    const idx = renderedPageOrder.findIndex(p => !vs.has(p))
+    if (idx === -1) break
+    const c = renderedPageOrder[idx]
+    renderedPageOrder.splice(idx, 1)
     recyclePage(c)
   }
 }
@@ -259,7 +279,10 @@ async function processQueue() {
 function getVisiblePages(): number[] {
   const c = containerRef.value
   if (!c) return []
-  const st = c.scrollTop, sb = st + c.clientHeight
+  const viewportHeight = c.clientHeight
+  const margin = viewportHeight * 2
+  const st = c.scrollTop - margin
+  const sb = c.scrollTop + c.clientHeight + margin
   const vis: number[] = []
   for (const [n, w] of pageWrapperRefs) {
     const top = w.offsetTop, bot = top + w.offsetHeight
@@ -346,6 +369,12 @@ async function loadPdf(url: string) {
   }
 }
 
+function isPdfFile(f: File): boolean {
+  if (f.type === 'application/pdf') return true
+  if (f.name.toLowerCase().endsWith('.pdf')) return true
+  return false
+}
+
 function loadSample(name: string) {
   fileName.value = name
   loadPdf(`/${name}`)
@@ -354,7 +383,7 @@ function loadSample(name: string) {
 function onFileChange(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0]
   if (!f) return
-  if (f.type !== 'application/pdf') { showToast('请选择 PDF 文件', 'error'); return }
+  if (!isPdfFile(f)) { showToast('请选择 PDF 文件', 'error'); return }
   fileName.value = f.name
   loadPdf(URL.createObjectURL(f))
 }
@@ -363,7 +392,7 @@ function onDragOver(e: DragEvent) { e.preventDefault(); e.stopPropagation() }
 function onDrop(e: DragEvent) {
   e.preventDefault(); e.stopPropagation()
   const f = e.dataTransfer?.files?.[0]
-  if (!f || !f.name.endsWith('.pdf')) { showToast('请拖入 PDF 文件', 'error'); return }
+  if (!f || !isPdfFile(f)) { showToast('请拖入 PDF 文件', 'error'); return }
   fileName.value = f.name
   loadPdf(URL.createObjectURL(f))
 }
